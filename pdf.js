@@ -606,12 +606,56 @@
     var clientPart = client.name ? ('_' + sanitizeFilename(client.name)) : '';
     var fileName = 'Presupuesto_' + sanitizeFilename(business.name || 'Informatica_Chaucha') + '_' + sanitizeFilename(quote.number || '0001') + clientPart + '.pdf';
 
+    if (options.returnBlob) {
+      return { blob: doc.output('blob'), fileName: fileName };
+    }
+
     if (options.returnBlobUrl) {
       return { blobUrl: doc.output('bloburl'), fileName: fileName };
     }
 
     doc.save(fileName);
     return { fileName: fileName };
+  }
+
+  function canShareFiles() {
+    try {
+      if (!global.navigator || typeof global.navigator.share !== 'function' || typeof global.navigator.canShare !== 'function') {
+        return false;
+      }
+      var testFile = new File(['%PDF-1.4'], 'test.pdf', { type: 'application/pdf' });
+      return global.navigator.canShare({ files: [testFile] });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function shareQuotePDF(quote, business) {
+    var result = generateQuotePDF(quote, business, { returnBlob: true });
+    var file = new File([result.blob], result.fileName, { type: 'application/pdf' });
+    var totals = Data.computeQuoteTotals(quote);
+    var totalTxt = Data.formatMoney(totals.total, quote.currency, quote.customCurrencySymbol, business.numberLocale);
+    var title = (business.name || 'Informática Chaucha') + ' — Presupuesto ' + (quote.number || '');
+    var text = 'Te envío el presupuesto ' + (quote.number || '') + ' (' + totalTxt + ').';
+
+    if (global.navigator && typeof global.navigator.share === 'function' && global.navigator.canShare && global.navigator.canShare({ files: [file] })) {
+      return global.navigator.share({
+        title: title,
+        text: text,
+        files: [file]
+      }).then(function () {
+        return { shared: true, fileName: result.fileName };
+      });
+    }
+
+    // Fallback: trigger standard download
+    var url = URL.createObjectURL(result.blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = result.fileName;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+    return Promise.resolve({ shared: false, fileName: result.fileName });
   }
 
   function buildWhatsAppText(quote, business) {
@@ -670,6 +714,8 @@
 
   global.ChauchaPDF = {
     generateQuotePDF: generateQuotePDF,
+    shareQuotePDF: shareQuotePDF,
+    canShareFiles: canShareFiles,
     buildWhatsAppText: buildWhatsAppText
   };
 })(window);
