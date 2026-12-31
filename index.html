@@ -2,7 +2,15 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Inf. Chaucha" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <title>Informática Chaucha — Generador de Presupuestos IT</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="vendor/jspdf.umd.min.js"></script>
@@ -58,6 +66,14 @@
   </header>
 
   <main class="app-shell">
+    <!-- iPhone Install Banner (only visible in iOS Safari when not yet installed) -->
+    <div class="ios-install-banner no-print" id="ios-install-banner" hidden>
+      <div class="ios-install-text">
+        <strong>📱 Instalá Informática Chaucha en tu iPhone:</strong>
+        <span>Tocá el botón <strong>Compartir</strong> (⬆) de Safari y elegí <strong>"Agregar a inicio"</strong> para usarla como app en pantalla completa y sin internet.</span>
+      </div>
+      <button type="button" class="icon-btn" id="btn-dismiss-ios-banner" aria-label="Cerrar aviso">✕</button>
+    </div>
     <!-- ==================== TAB 1: QUOTE BUILDER ==================== -->
     <section id="view-builder" class="view-section active">
       <div class="builder-grid">
@@ -271,6 +287,9 @@
               <div class="preview-action-buttons">
                 <button class="btn btn-primary" id="btn-download-pdf">
                   ⬇ Descargar PDF
+                </button>
+                <button class="btn btn-primary" id="btn-share-pdf" style="display:none;" title="Enviar el archivo PDF directo por WhatsApp, Mail o Archivos">
+                  📤 Enviar PDF
                 </button>
                 <button class="btn btn-emerald" id="btn-save-quote" title="Guardar en Historial">
                   💾 Guardar
