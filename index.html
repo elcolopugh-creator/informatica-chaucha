@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informática Chaucha — Generador de Presupuestos IT</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="catalog.js" defer></script>
+  <script src="pdf.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- ==================== TOP NAVIGATION ==================== -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="9" fill="#2563EB"/>
+            <rect x="7" y="8" width="22" height="14" rx="2.5" stroke="#FFFFFF" stroke-width="2.2"/>
+            <circle cx="12.5" cy="15" r="1.8" fill="#93C5FD"/>
+            <path d="M16.5 15H24.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M18 22V27M13 27H23" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name" id="nav-business-name">Informática Chaucha</span>
+          <span class="brand-sub">Generador de Presupuestos IT</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Secciones principales">
+        <button class="nav-tab active" data-tab="builder" role="tab" aria-selected="true">
+          <span class="tab-ico">📝</span> Presupuesto
+        </button>
+        <button class="nav-tab" data-tab="catalog" role="tab" aria-selected="false">
+          <span class="tab-ico">📋</span> Catálogo y Precios
+        </button>
+        <button class="nav-tab" data-tab="history" role="tab" aria-selected="false">
+          <span class="tab-ico">🗂️</span> Historial <span class="tab-badge" id="history-count-badge">0</span>
+        </button>
+        <button class="nav-tab" data-tab="settings" role="tab" aria-selected="false">
+          <span class="tab-ico">⚙️</span> Mi Negocio
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost-light btn-sm" id="btn-new-quote" title="Crear nuevo presupuesto limpio">
+          + Nuevo
+        </button>
+        <button class="btn btn-primary btn-sm" id="btn-top-pdf" title="Generar y descargar presupuesto en PDF">
+          ⬇ Descargar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- ==================== TAB 1: QUOTE BUILDER ==================== -->
+    <section id="view-builder" class="view-section active">
+      <div class="builder-grid">
+        <!-- LEFT COLUMN: FORM & EDITOR -->
+        <div class="builder-editor no-print">
+
+          <!-- Quick Presets -->
+          <div class="card card-compact">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">⚡ Plantillas Rápidas</h2>
+                <p class="card-subtitle">Cargá un combo base en 1 clic y editá cada valor libremente</p>
+              </div>
+            </div>
+            <div class="presets-grid" id="presets-container"></div>
+          </div>
+
+          <!-- Quote Metadata + Client -->
+          <div class="card">
+            <div class="card-header-row">
+              <h2 class="card-title">📄 Datos del Presupuesto y Cliente</h2>
+              <span class="status-pill" id="quote-editing-status">Nuevo borrador</span>
+            </div>
+
+            <div class="form-grid form-grid-4">
+              <div class="field">
+                <label for="q-number">N° Presupuesto</label>
+                <input type="text" id="q-number" class="mono" placeholder="PRES-0001" />
+              </div>
+              <div class="field">
+                <label for="q-date">Fecha</label>
+                <input type="date" id="q-date" />
+              </div>
+              <div class="field">
+                <label for="q-validity">Validez (días)</label>
+                <input type="number" id="q-validity" min="1" max="365" value="15" />
+              </div>
+              <div class="field">
+                <label for="q-currency">Moneda</label>
+                <select id="q-currency">
+                  <option value="ARS">ARS ($)</option>
+                  <option value="USD">USD (US$)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="UYU">UYU ($U)</option>
+                  <option value="CLP">CLP ($)</option>
+                  <option value="MXN">MXN (MX$)</option>
+                  <option value="CUSTOM">Personalizada…</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-2 mt-10" id="custom-currency-row" style="display:none;">
+              <div class="field">
+                <label for="q-custom-symbol">Símbolo de moneda personalizado</label>
+                <input type="text" id="q-custom-symbol" placeholder="Ej: $, USD, Bs." maxlength="8" />
+              </div>
+            </div>
+
+            <div class="field mt-10">
+              <label for="q-reference">Título / Referencia del trabajo</label>
+              <input type="text" id="q-reference" placeholder="Ej: Armado de PC Oficina + Windows 11 + Cableado Red Cat6" />
+            </div>
+
+            <div class="divider-label"><span>Datos del Cliente (opcionales)</span></div>
+
+            <div class="form-grid form-grid-2">
+              <div class="field">
+                <label for="c-name">Nombre / Razón social</label>
+                <input type="text" id="c-name" placeholder="Ej: Juan Pérez / Estudio Contable" />
+              </div>
+              <div class="field">
+                <label for="c-phone">Teléfono / WhatsApp</label>
+                <input type="text" id="c-phone" placeholder="Ej: +54 9 11 5555-1234" />
+              </div>
+              <div class="field">
+                <label for="c-email">Email</label>
+                <input type="email" id="c-email" placeholder="cliente@correo.com" />
+              </div>
+              <div class="field">
+                <label for="c-taxid">CUIT / DNI</label>
+                <input type="text" id="c-taxid" placeholder="Ej: 20-30405060-7" />
+              </div>
+            </div>
+            <div class="field mt-10">
+              <label for="c-address">Dirección / Zona</label>
+              <input type="text" id="c-address" placeholder="Ej: Av. Rivadavia 1234, CABA" />
+            </div>
+          </div>
+
+          <!-- Quick Catalog Picker -->
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">🧰 Agregar Servicios y Componentes</h2>
+                <p class="card-subtitle">Windows, Software, Armado de PC, Componentes, Cableado y Redes</p>
+              </div>
+              <button class="btn btn-outline btn-sm" id="btn-add-custom-item">+ Ítem libre</button>
+            </div>
+
+            <div class="catalog-picker-controls">
+              <div class="search-box">
+                <span class="search-ico">🔍</span>
+                <input type="search" id="picker-search" placeholder="Buscar servicio: Windows 11, Office, Cat6, RJ45, Pasta térmica, RAM…" />
+              </div>
+              <div class="category-pills" id="picker-category-pills"></div>
+            </div>
+
+            <div class="picker-list" id="picker-list"></div>
+          </div>
+
+          <!-- Editable Line Items -->
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">✏️ Ítems del Presupuesto <span class="count-chip" id="items-count-chip">0</span></h2>
+                <p class="card-subtitle">Editá cualquier nombre, detalle, cantidad, unidad, descuento o precio directamente</p>
+              </div>
+              <div class="inline-actions">
+                <label class="toggle-inline" title="Agrupa los ítems por categoría en la vista previa y en el PDF">
+                  <input type="checkbox" id="q-group-cat" />
+                  <span>Agrupar por categoría</span>
+                </label>
+                <button class="btn btn-outline btn-sm" id="btn-add-custom-item-2">+ Ítem libre</button>
+                <button class="btn btn-danger-ghost btn-sm" id="btn-clear-items" title="Quitar todos los ítems">Vaciar</button>
+              </div>
+            </div>
+
+            <div id="quote-items-container" class="items-editor-list"></div>
+
+            <!-- Totals / Discounts / Taxes Controls -->
+            <div class="pricing-controls">
+              <div class="pricing-control-group">
+                <label>Descuento global</label>
+                <div class="input-combo">
+                  <select id="q-discount-type">
+                    <option value="percent">% Porcentaje</option>
+                    <option value="fixed">$ Monto fijo</option>
+                  </select>
+                  <input type="number" id="q-discount-value" min="0" step="any" value="0" class="mono" />
+                </div>
+              </div>
+
+              <div class="pricing-control-group">
+                <label>Impuesto / IVA</label>
+                <div class="input-combo">
+                  <select id="q-tax-mode">
+                    <option value="none">Sin IVA (Final)</option>
+                    <option value="21">IVA 21%</option>
+                    <option value="10.5">IVA 10.5%</option>
+                    <option value="custom">% Personalizado</option>
+                  </select>
+                  <input type="number" id="q-tax-rate" min="0" max="100" step="0.5" value="21" class="mono" style="display:none;" placeholder="%" />
+                </div>
+              </div>
+
+              <div class="pricing-control-group" id="tax-label-group" style="display:none;">
+                <label for="q-tax-label">Etiqueta impuesto</label>
+                <input type="text" id="q-tax-label" value="IVA" placeholder="IVA / Recargo" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Terms, Payment, Warranty & Notes -->
+          <div class="card">
+            <h2 class="card-title">🤝 Condiciones, Pago y Observaciones</h2>
+
+            <div class="field mt-10">
+              <label for="q-payment">Forma de pago</label>
+              <input type="text" id="q-payment" placeholder="Efectivo / Transferencia / Mercado Pago" />
+              <div class="quick-chips" id="payment-chips">
+                <button type="button" class="chip" data-pay="Efectivo / Transferencia bancaria / Mercado Pago">Efectivo / Transf. / MP</button>
+                <button type="button" class="chip" data-pay="50% de seña para inicio y 50% contra entrega">50% seña / 50% entrega</button>
+                <button type="button" class="chip" data-pay="Contado efectivo contra entrega">Contado efectivo</button>
+                <button type="button" class="chip" data-pay="Transferencia bancaria (100% adelantado para compra de hardware)">100% hardware adelantado</button>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-2 mt-10">
+              <div class="field">
+                <label for="q-delivery">Plazo de entrega / ejecución</label>
+                <input type="text" id="q-delivery" placeholder="Ej: 24 a 48 hs hábiles" />
+              </div>
+              <div class="field field-checkbox-align">
+                <label class="toggle-inline">
+                  <input type="checkbox" id="q-include-payment-info" checked />
+                  <span>Incluir Alias / CBU de Mi Negocio en el PDF</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field mt-10">
+              <label for="q-warranty">Garantía</label>
+              <textarea id="q-warranty" rows="2" placeholder="Detalle de garantía sobre mano de obra y componentes..."></textarea>
+            </div>
+
+            <div class="field mt-10">
+              <label for="q-notes">Observaciones adicionales</label>
+              <textarea id="q-notes" rows="3" placeholder="Notas, exclusiones, validez de precios, stock..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: LIVE A4 PREVIEW + ACTIONS -->
+        <aside class="builder-preview-col">
+          <div class="preview-sticky">
+            <div class="preview-toolbar no-print">
+              <div class="preview-total-banner">
+                <span class="preview-total-label">TOTAL PRESUPUESTO</span>
+                <span class="preview-total-amount mono" id="sticky-total-display">$ 0</span>
+              </div>
+              <div class="preview-action-buttons">
+                <button class="btn btn-primary" id="btn-download-pdf">
+                  ⬇ Descargar PDF
+                </button>
+                <button class="btn btn-emerald" id="btn-save-quote" title="Guardar en Historial">
+                  💾 Guardar
+                </button>
+                <button class="btn btn-outline" id="btn-copy-whatsapp" title="Copiar texto formateado para enviar por WhatsApp">
+                  💬 WhatsApp
+                </button>
+                <button class="btn btn-outline" id="btn-print-quote" title="Imprimir o guardar desde el navegador">
+                  🖨️ Imprimir
+                </button>
+              </div>
+            </div>
+
+            <div class="a4-preview-wrapper">
+              <div class="a4-sheet" id="quote-preview-sheet">
+                <!-- Rendered dynamically by app.js -->
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CATALOG & PRICE LIST ==================== -->
+    <section id="view-catalog" class="view-section no-print">
+      <div class="card">
+        <div class="card-header-row wrap-row">
+          <div>
+            <h2 class="card-title">📋 Catálogo Editable de Servicios y Precios</h2>
+            <p class="card-subtitle">Modificá tus precios base, unidades o descripciones. Todo se guarda automáticamente en tu navegador.</p>
+          </div>
+          <div class="inline-actions wrap-row">
+            <button class="btn btn-primary btn-sm" id="btn-cat-add">+ Nuevo Servicio</button>
+            <button class="btn btn-outline btn-sm" id="btn-cat-bulk">📈 Ajuste masivo %</button>
+            <button class="btn btn-outline btn-sm" id="btn-cat-export">⬇ Exportar JSON</button>
+            <label class="btn btn-outline btn-sm file-btn">
+              ⬆ Importar JSON
+              <input type="file" id="input-cat-import" accept=".json" hidden />
+            </label>
+            <button class="btn btn-danger-ghost btn-sm" id="btn-cat-reset">↺ Restaurar base</button>
+          </div>
+        </div>
+
+        <div class="catalog-picker-controls mt-12">
+          <div class="search-box">
+            <span class="search-ico">🔍</span>
+            <input type="search" id="cat-manager-search" placeholder="Filtrar catálogo por nombre o descripción…" />
+          </div>
+          <div class="category-pills" id="cat-manager-pills"></div>
+        </div>
+
+        <div class="table-responsive mt-12">
+          <table class="data-table" id="catalog-manager-table">
+            <thead>
+              <tr>
+                <th style="width:155px;">Categoría</th>
+                <th>Servicio / Producto y Descripción</th>
+                <th style="width:100px;">Unidad</th>
+                <th style="width:140px;">Precio Base</th>
+                <th style="width:145px; text-align:right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-manager-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY ==================== -->
+    <section id="view-history" class="view-section no-print">
+      <div class="card">
+        <div class="card-header-row wrap-row">
+          <div>
+            <h2 class="card-title">🗂️ Historial de Presupuestos Guardados</h2>
+            <p class="card-subtitle">Reabrí, duplicá, cambiá el estado o volvé a descargar el PDF de cualquier presupuesto</p>
+          </div>
+          <div class="search-box" style="max-width:320px;">
+            <span class="search-ico">🔍</span>
+            <input type="search" id="history-search" placeholder="Buscar por N°, cliente o trabajo…" />
+          </div>
+        </div>
+
+        <div id="history-list" class="history-grid mt-12"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: BUSINESS SETTINGS ==================== -->
+    <section id="view-settings" class="view-section no-print">
+      <div class="settings-grid">
+        <div class="card">
+          <h2 class="card-title">🏢 Datos de tu Negocio (Encabezado PDF)</h2>
+          <p class="card-subtitle">Esta información aparece automáticamente en todos tus presupuestos en PDF.</p>
+
+          <div class="logo-upload-box mt-12">
+            <div class="logo-preview-frame" id="settings-logo-preview">
+              <span class="logo-placeholder">Sin logo<br/>(usa ícono técnico)</span>
+            </div>
+            <div class="logo-upload-controls">
+              <strong>Logo personalizado (PNG / JPG)</strong>
+              <p class="muted-sm">Opcional. Si no subís ninguno, se usa el emblema vectorial de Informática Chaucha.</p>
+              <div class="inline-actions mt-6">
+                <label class="btn btn-outline btn-sm file-btn">
+                  📷 Subir logo
+                  <input type="file" id="set-logo-input" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <button class="btn btn-danger-ghost btn-sm" id="btn-remove-logo">Quitar logo</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid form-grid-2 mt-12">
+            <div class="field">
+              <label for="set-name">Nombre comercial</label>
+              <input type="text" id="set-name" />
+            </div>
+            <div class="field">
+              <label for="set-technician">Nombre del técnico / responsable</label>
+              <input type="text" id="set-technician" placeholder="Opcional" />
+            </div>
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-tagline">Subtítulo / Especialidad</label>
+            <input type="text" id="set-tagline" />
+          </div>
+
+          <div class="form-grid form-grid-2 mt-10">
+            <div class="field">
+              <label for="set-phone">Teléfono / WhatsApp</label>
+              <input type="text" id="set-phone" />
+            </div>
+            <div class="field">
+              <label for="set-email">Email</label>
+              <input type="email" id="set-email" />
+            </div>
+            <div class="field">
+              <label for="set-address">Dirección / Localidad</label>
+              <input type="text" id="set-address" />
+            </div>
+            <div class="field">
+              <label for="set-taxid">CUIT / CUIL (opcional)</label>
+              <input type="text" id="set-taxid" />
+            </div>
+          </div>
+
+          <div class="divider-label"><span>Datos de Cobro / Transferencia</span></div>
+
+          <div class="form-grid form-grid-2">
+            <div class="field">
+              <label for="set-bank">Banco / Billetera</label>
+              <input type="text" id="set-bank" placeholder="Ej: Mercado Pago / Banco Galicia" />
+            </div>
+            <div class="field">
+              <label for="set-alias">Alias / CBU / CVU</label>
+              <input type="text" id="set-alias" placeholder="Ej: informatica.chaucha" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">⚙️ Valores por Defecto de Presupuestos</h2>
+          <p class="card-subtitle">Configurá numeración, moneda y textos estándar para nuevos presupuestos.</p>
+
+          <div class="form-grid form-grid-3 mt-12">
+            <div class="field">
+              <label for="set-prefix">Prefijo N°</label>
+              <input type="text" id="set-prefix" class="mono" />
+            </div>
+            <div class="field">
+              <label for="set-next-num">Próximo N°</label>
+              <input type="number" id="set-next-num" min="1" class="mono" />
+            </div>
+            <div class="field">
+              <label for="set-validity">Validez (días)</label>
+              <input type="number" id="set-validity" min="1" max="365" />
+            </div>
+          </div>
+
+          <div class="form-grid form-grid-2 mt-10">
+            <div class="field">
+              <label for="set-currency">Moneda predeterminada</label>
+              <select id="set-currency">
+                <option value="ARS">ARS ($)</option>
+                <option value="USD">USD (US$)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="UYU">UYU ($U)</option>
+                <option value="CLP">CLP ($)</option>
+                <option value="MXN">MXN (MX$)</option>
+                <option value="CUSTOM">Personalizada</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-locale">Formato numérico</label>
+              <select id="set-locale">
+                <option value="es-AR">1.500,00 (Argentina / LatAm)</option>
+                <option value="en-US">1,500.00 (EE.UU. / Internacional)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-default-payment">Forma de pago predeterminada</label>
+            <input type="text" id="set-default-payment" />
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-default-delivery">Plazo de entrega predeterminado</label>
+            <input type="text" id="set-default-delivery" />
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-default-warranty">Garantía predeterminada</label>
+            <textarea id="set-default-warranty" rows="2"></textarea>
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-default-notes">Observaciones predeterminadas</label>
+            <textarea id="set-default-notes" rows="3"></textarea>
+          </div>
+
+          <div class="field mt-10">
+            <label for="set-footer-legal">Pie de página del PDF</label>
+            <input type="text" id="set-footer-legal" />
+          </div>
+
+          <div class="inline-actions mt-16">
+            <button class="btn btn-primary" id="btn-save-settings">💾 Guardar Configuración</button>
+            <button class="btn btn-outline" id="btn-apply-settings-to-current">Aplicar al presupuesto actual</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: BULK PRICE ADJUSTMENT ==================== -->
+  <div class="modal-backdrop no-print" id="modal-bulk" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>📈 Ajuste masivo de precios del catálogo</h3>
+        <button class="icon-btn" data-close-modal="modal-bulk" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-sm">Actualizá todos los precios (o solo una categoría) aplicando un porcentaje de aumento o rebaja.</p>
+        <div class="form-grid form-grid-2 mt-12">
+          <div class="field">
+            <label for="bulk-category">Categoría</label>
+            <select id="bulk-category">
+              <option value="all">Todas las categorías</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bulk-percent">Porcentaje (%)</label>
+            <input type="number" id="bulk-percent" value="10" step="1" class="mono" placeholder="Ej: 15 o -10" />
+          </div>
+        </div>
+        <div class="field mt-10">
+          <label for="bulk-round">Redondear precios resultantes a</label>
+          <select id="bulk-round">
+            <option value="500">Múltiplo de 500 (ej. $ 25.500)</option>
+            <option value="100">Múltiplo de 100 (ej. $ 25.300)</option>
+            <option value="1000">Múltiplo de 1.000 (ej. $ 26.000)</option>
+            <option value="1">Sin redondeo especial (entero)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close-modal="modal-bulk">Cancelar</button>
+        <button class="btn btn-primary" id="btn-apply-bulk">Aplicar ajuste</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT CATALOG ITEM ==================== -->
+  <div class="modal-backdrop no-print" id="modal-catalog-item" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-cat-title">Nuevo servicio en catálogo</h3>
+        <button class="icon-btn" data-close-modal="modal-catalog-item" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="cat-edit-id" />
+        <div class="form-grid form-grid-2">
+          <div class="field">
+            <label for="cat-edit-category">Categoría</label>
+            <select id="cat-edit-category"></select>
+          </div>
+          <div class="field">
+            <label for="cat-edit-unit">Unidad</label>
+            <input type="text" id="cat-edit-unit" placeholder="equipo, u., hs, mts, boca…" value="u." />
+          </div>
+        </div>
+        <div class="field mt-10">
+          <label for="cat-edit-name">Nombre del servicio o producto</label>
+          <input type="text" id="cat-edit-name" placeholder="Ej: Instalación de Windows 11 Pro + Drivers" />
+        </div>
+        <div class="field mt-10">
+          <label for="cat-edit-desc">Descripción / detalle técnico</label>
+          <textarea id="cat-edit-desc" rows="3" placeholder="Detalle que aparecerá debajo del título en el presupuesto…"></textarea>
+        </div>
+        <div class="field mt-10">
+          <label for="cat-edit-price">Precio base</label>
+          <input type="number" id="cat-edit-price" min="0" step="any" class="mono" value="0" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close-modal="modal-catalog-item">Cancelar</button>
+        <button class="btn btn-primary" id="btn-save-cat-item">Guardar servicio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container no-print" id="toast-container" aria-live="polite"></div>
+</body>
+</html>
