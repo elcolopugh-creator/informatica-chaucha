@@ -969,10 +969,37 @@
   }
 
   // ==================== ACTIONS: PDF & WHATSAPP ====================
+  function isIOSStandalone() {
+    var ua = global.navigator.userAgent || '';
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (global.navigator.platform === 'MacIntel' && global.navigator.maxTouchPoints > 1);
+    var standalone = global.navigator.standalone === true || (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches);
+    return isIOS && standalone;
+  }
+
+  function triggerSharePDF(targetQuote) {
+    var q = targetQuote || state.quote;
+    if (!q.items || q.items.length === 0) {
+      showToast('Agregá al menos un servicio o componente antes de generar el PDF.', 'error');
+      return;
+    }
+    PDF.shareQuotePDF(q, state.business).then(function (res) {
+      if (!targetQuote) saveCurrentQuoteToHistory(true);
+      showToast(res.shared ? 'PDF listo para compartir: ' + res.fileName : 'PDF generado: ' + res.fileName, 'success');
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return; // user closed iOS share sheet
+      showToast('Error al compartir PDF: ' + (err.message || err), 'error');
+    });
+  }
+
   function triggerDownloadPDF(targetQuote) {
     var q = targetQuote || state.quote;
     if (!q.items || q.items.length === 0) {
       showToast('Agregá al menos un servicio o componente antes de generar el PDF.', 'error');
+      return;
+    }
+    // On iPhone standalone PWA, WebKit restricts silent blob downloads; use native Share Sheet (WhatsApp / Archivos / Mail)
+    if (isIOSStandalone() && PDF.canShareFiles && PDF.canShareFiles()) {
+      triggerSharePDF(targetQuote);
       return;
     }
     try {
@@ -1042,6 +1069,9 @@
 
     $('btn-top-pdf').addEventListener('click', function () { triggerDownloadPDF(); });
     $('btn-download-pdf').addEventListener('click', function () { triggerDownloadPDF(); });
+    if ($('btn-share-pdf')) {
+      $('btn-share-pdf').addEventListener('click', function () { triggerSharePDF(); });
+    }
     $('btn-save-quote').addEventListener('click', function () { saveCurrentQuoteToHistory(false); });
     $('btn-copy-whatsapp').addEventListener('click', function () { copyWhatsAppSummary(); });
     $('btn-print-quote').addEventListener('click', function () { global.print(); });
@@ -1444,6 +1474,37 @@
     });
   }
 
+  // ==================== PWA & iOS SETUP ====================
+  function setupPWA() {
+    // Show native "Enviar PDF" button on mobile devices that support file sharing (iPhone / Android)
+    if (PDF.canShareFiles && PDF.canShareFiles() && $('btn-share-pdf')) {
+      $('btn-share-pdf').style.display = '';
+    }
+
+    // Show subtle install tip on iPhone/iPad Safari if not yet added to Home Screen
+    var ua = global.navigator.userAgent || '';
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (global.navigator.platform === 'MacIntel' && global.navigator.maxTouchPoints > 1);
+    var isStandalone = global.navigator.standalone === true || (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches);
+    var dismissed = false;
+    try { dismissed = global.localStorage.getItem('chaucha_ios_banner_dismissed') === '1'; } catch (e) {}
+
+    var banner = $('ios-install-banner');
+    if (banner && isIOS && !isStandalone && !dismissed) {
+      banner.hidden = false;
+    }
+    if ($('btn-dismiss-ios-banner')) {
+      $('btn-dismiss-ios-banner').addEventListener('click', function () {
+        if (banner) banner.hidden = true;
+        try { global.localStorage.setItem('chaucha_ios_banner_dismissed', '1'); } catch (e) {}
+      });
+    }
+
+    // Register offline Service Worker on HTTPS or localhost
+    if ('serviceWorker' in global.navigator && (global.location.protocol === 'https:' || global.location.hostname === 'localhost')) {
+      global.navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  }
+
   // ==================== BOOT ====================
   document.addEventListener('DOMContentLoaded', function () {
     initState();
@@ -1452,5 +1513,6 @@
     populateBuilderForm();
     updateHistoryBadge();
     bindEvents();
+    setupPWA();
   });
 })(window);
